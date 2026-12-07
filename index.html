@@ -692,7 +692,7 @@ function WRDefaults() {
 /* =====================================================================
    PMJ Warehouse Register - APP
    ===================================================================== */
-const APP_VER = 'v1.4';
+const APP_VER = 'v1.5';
 // SCRIPT_URL is set by setup. 'demo:' = in-browser demo server.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxFlpAIcaNKLuXsgWmtTTovOW1ETq9Eu6FXW8s8gG0qicu2_aZWuFCKDGkCPzl1nLQK/exec';
 const FETCH_TIMEOUT = 45000;
@@ -1386,6 +1386,7 @@ function serialDlg(dir, lid) {
       rows.forEach(s => {
         if (!/^[A-Z0-9][A-Z0-9\-\/]{3,29}$/.test(s)) { errs.push(s + ' (not a serial)'); return; }
         if (e.lines.some(x => x.serials.includes(s))) { errs.push(s + ' (already in entry)'); return; }
+        { const oth = brItems(U.br).find(i => i.code !== l.item && useSer(i) && i.code.length >= 4 && s.length >= i.code.length + 3 && s.startsWith(i.code.toUpperCase())); if (oth) { errs.push(s + ' (model ' + oth.code + ', not this model)'); return; } }
         if (dir === 'IN') { if (serialAnywhere(s)) { errs.push(s + ' (already in stock)'); return; } }
         else { const r = findCode(U.br, s); if (r.kind !== 'serial' || r.item.code !== l.item) { errs.push(s + ' (not in stock for this model)'); return; } }
         l.serials.push(s); ok++;
@@ -1405,13 +1406,14 @@ function pickModel(dir) {
 }
 function pasteDlg(dir) {
   dlg({ title: 'Paste from Excel', wide: true,
-    html: `<p class="hint">Copy rows in Excel and paste here. Columns: <b>Barcode or Model code</b>, <b>Qty</b> (optional), <b>Serial</b> (optional). A header row is skipped.</p><textarea id="pxT" rows="10" style="width:100%;font-family:'Courier New',monospace"></textarea><div id="pxR" class="hint"></div>`,
+    html: `<p class="hint">Copy rows in Excel and paste here. Columns: <b>Barcode or Model code</b>, <b>Qty</b> (optional), <b>Serial</b> (optional). A header row is skipped. For inward you can also paste one label code per row (model + serial, example 4553913B26ICZ15E4).</p><textarea id="pxT" rows="10" style="width:100%;font-family:'Courier New',monospace"></textarea><div id="pxR" class="hint"></div>`,
     buttons: [{ t: 'Add rows', def: true, fn: ov => {
       const rows = $('#pxT', ov).value.split(/\r?\n/).map(r => r.split(/\t|;|,/).map(c => c.trim())).filter(r => r[0]);
       let ok = 0; const errs = [];
       rows.forEach((r, i) => {
         if (i === 0 && /model|barcode|code/i.test(r[0])) return;
         const fc = findCode(U.br, r[0]);
+        if (fc.kind === 'none' && dir === 'IN' && !r[1] && !r[2]) { handleScan(dir, r[0]); const m0 = $('#scanMsg'); if (m0 && m0.classList.contains('err')) errs.push('Row ' + (i + 1) + ': ' + m0.textContent); else ok++; return; }
         if (fc.kind !== 'item' && fc.kind !== 'serial') { errs.push('Row ' + (i + 1) + ': ' + r[0] + ' not found'); return; }
         if (r[2]) { handleScan(dir, fc.kind === 'item' ? fc.item.code : r[0]); handleScan(dir, r[2]); }
         else if (fc.kind === 'serial') handleScan(dir, r[0]);
