@@ -263,6 +263,7 @@ u.ak{text-decoration:underline;text-decoration-thickness:2px;text-underline-offs
 .btn:disabled u.ak{color:inherit}
 .tab .kb{display:inline-block;margin-left:5px;padding:0 3px;font:bold 10px Tahoma,sans-serif;line-height:13px;border:1px solid #808080;background:#fff;color:#000080;vertical-align:1px}
 @media (hover:none){u.ak{text-decoration:none;font-weight:inherit;color:inherit}.tab .kb{display:none}}
+@media (max-width:720px){.status #stSync{display:block!important;font-weight:bold}.status #stUser{display:none}}
 </style>
 </head>
 <body>
@@ -691,7 +692,7 @@ function WRDefaults() {
 /* =====================================================================
    PMJ Warehouse Register - APP
    ===================================================================== */
-const APP_VER = 'v1.1';
+const APP_VER = 'v1.3';
 // SCRIPT_URL is set by setup. 'demo:' = in-browser demo server.
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxFlpAIcaNKLuXsgWmtTTovOW1ETq9Eu6FXW8s8gG0qicu2_aZWuFCKDGkCPzl1nLQK/exec';
 const FETCH_TIMEOUT = 45000;
@@ -1280,8 +1281,15 @@ function handleScan(dir, raw) {
     if (dir === 'OUT' && ln && !ln.serials.length) { ln.fromLoc = r.loc.code; return good(`${item(ln.item).model} will be picked from ${r.loc.code}.`); }
     return bad('Scan an item first. Then scan the rack label to set its location.');
   }
+  // one label = model code + serial (example 4553913B26ICZ15E4): find the model from the start of the code
+  if (dir === 'IN') {
+    const up0 = r.code, pre = brItems(b).filter(i => useSer(i) && [i.code, String(i.barcode)].some(c => c && c.length >= 4 && up0.length >= c.length + 3 && up0.startsWith(c.toUpperCase()))).sort((x, y) => y.code.length - x.code.length)[0];
+    const curLn = e.lines.find(l => l.id === e.cur);
+    if (pre && (!curLn || curLn.item !== pre.code || !useSer(item(curLn.item)))) { const nl = lineByItem(e, pre.code, dir) || newLine(e, pre.code); e.cur = nl.id; }
+  }
   const ln = e.lines.find(l => l.id === e.cur), up = r.code;
   if (dir === 'IN' && ln && useSer(item(ln.item))) {
+    { const p2 = brItems(b).find(i => i.code !== ln.item && useSer(i) && i.code.length >= 4 && up.length >= i.code.length + 3 && up.startsWith(i.code.toUpperCase())); if (p2) { const nl = lineByItem(e, p2.code, dir) || newLine(e, p2.code); e.cur = nl.id; return handleScan(dir, raw); } }
     if (!/^[A-Z0-9][A-Z0-9\-\/]{3,29}$/.test(up)) return bad(`"${code}" does not look like a serial number (4-30 letters/digits).`);
     if (e.lines.some(l => l.serials.includes(up))) return bad(`Serial ${up} is already scanned in this entry.`);
     const at = serialAnywhere(up); if (at) return bad(`Serial ${up} is already in stock at ${(br(at.br) || {}).name || at.br} ${at.loc}. Duplicate.`);
